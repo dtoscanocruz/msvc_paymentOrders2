@@ -1,0 +1,61 @@
+services:
+  paymentorders:
+    build: .
+    image: msvc_paymentorders:local
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      - SPRING_R2DBC_URL=${SPRING_R2DBC_URL}
+      - SPRING_R2DBC_USERNAME=${SPRING_R2DBC_USERNAME}
+      - SPRING_R2DBC_PASSWORD=${SPRING_R2DBC_PASSWORD}
+      - SPRING_DATASOURCE_URL=${SPRING_DATASOURCE_URL}
+      - SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME}
+      - SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD}
+    depends_on:
+      - db
+      - db-init
+
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+    ports:
+      - "3307:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # One-shot initializer service: waits for MySQL to be ready and runs cleanup + schema
+  db-init:
+    image: mysql:8.0
+    env_file:
+      - .env
+    depends_on:
+      - db
+    volumes:
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+    entrypoint: ["sh","-c"]
+    command: |
+      echo 'Waiting for MySQL to be available...'
+      until mysqladmin ping -h db -uroot -p"${MYSQL_ROOT_PASSWORD}" --silent; do
+        echo 'MySQL not ready yet - sleeping'
+        sleep 2
+      done
+      echo 'MySQL is up - running cleanup and schema scripts'
+      mysql -h db -uroot -p"${MYSQL_ROOT_PASSWORD}" ${MYSQL_DATABASE} < /docker-entrypoint-initdb.d/00-cleanup.sql
+      mysql -h db -uroot -p"${MYSQL_ROOT_PASSWORD}" ${MYSQL_DATABASE} < /docker-entrypoint-initdb.d/schema.sql
+      echo 'DB init complete.'
+    # Run once and exit
+    restart: "no"
+
+volumes:
+  db_data:

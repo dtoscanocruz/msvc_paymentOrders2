@@ -1,0 +1,36 @@
+spring:
+  application:
+    name: msvc_paymentOrders
+
+  webflux:
+    # Prefijo base para todos los endpoints WebFlux (reactivos)
+    base-path: /payment-initiation
+
+  r2dbc:
+    # R2DBC URL example for MySQL (r2dbc-mysql driver):
+    # r2dbc:mysql://<user>:<password>@<host>:<port>/<database>
+    url: ${SPRING_R2DBC_URL:r2dbc:mysql://root:Ynep21332133.@localhost:3306/payments?allowPublicKeyRetrieval=true&useSSL=false}
+    username: ${SPRING_R2DBC_USERNAME:root}
+    password: ${SPRING_R2DBC_PASSWORD:Ynep21332133.}
+    pool:
+      enabled: true
+      max-size: 20
+      initial-size: 1
+
+  datasource:
+    # JDBC fallback (useful for migrations, tools or non-reactive components)
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/payments?allowPublicKeyRetrieval=true&useSSL=false}
+    username: ${SPRING_DATASOURCE_USERNAME:root}
+    password: ${SPRING_DATASOURCE_PASSWORD:Ynep21332133.}
+
+# Logging and other common settings
+logging:
+  level:
+    root: INFO
+    org.springframework: INFO
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: '*'

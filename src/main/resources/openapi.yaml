@@ -1,0 +1,233 @@
+openapi: 3.0.3
+info:
+  title: Payment Order Service (REST)
+  description: >-
+    REST contract generated from PaymentOrderService.wsdl. Mapea las operaciones
+    SubmitPaymentOrder y GetPaymentOrderStatus al Service Domain BIAN: Payment
+    Initiation (BQ: PaymentOrder).
+  version: 1.0.0
+  contact:
+    name: Integration Team
+    email: integration@example.com
+servers:
+  - url: https://api.example.com/v1
+    description: Production server (example)
+  - url: http://localhost:8080
+    description: Local development server
+tags:
+  - name: PaymentOrder
+    description: Operaciones relacionadas con Payment Orders
+paths:
+  /payment-orders:
+    post:
+      tags:
+        - PaymentOrder
+      summary: Submit a new payment order
+      description: Create/submit a payment order to be processed.
+      operationId: submitPaymentOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitPaymentOrderRequest'
+            examples:
+              basic:
+                summary: Example submit request
+                value:
+                  externalId: EX-12345
+                  debtorIban: ES9121000418450200051332
+                  creditorIban: DE89370400440532013000
+                  amount: 1250.75
+                  currency: EUR
+                  remittanceInfo: Invoice 2026-001
+                  requestedExecutionDate: 2026-04-01
+      responses:
+        '201':
+          description: Payment order created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmitPaymentOrderResponse'
+              examples:
+                created:
+                  value:
+                    paymentOrderId: PO-98765
+                    status: ACCEPTED
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /payment-orders/{paymentOrderId}/status:
+    get:
+      tags:
+        - PaymentOrder
+      summary: Get payment order status
+      description: Retrieve the current status and last update timestamp for a payment order.
+      operationId: getPaymentOrderStatus
+      parameters:
+        - name: paymentOrderId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Identifier of the payment order
+      responses:
+        '200':
+          description: Payment order status retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetPaymentOrderStatusResponse'
+              examples:
+                sample:
+                  value:
+                    paymentOrderId: PO-98765
+                    status: PENDING
+                    lastUpdate: '2026-03-15T10:23:00Z'
+        '404':
+          description: Payment order not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /payment-orders/{paymentOrderId}:
+    get:
+      tags:
+        - PaymentOrder
+      summary: Get payment order (full details)
+      description: Retrieve the payment order resource (SubmitPaymentOrderResponse) by paymentOrderId.
+      operationId: getPaymentOrder
+      parameters:
+        - name: paymentOrderId
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Identifier of the payment order (external or internal)
+      responses:
+        '200':
+          description: Payment order retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmitPaymentOrderResponse'
+              examples:
+                success:
+                  summary: Example successful response
+                  value:
+                    paymentOrderId: "EXT-12345"
+                    status: "PENDING"
+        '404':
+          description: Payment order not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  schemas:
+    SubmitPaymentOrderRequest:
+      type: object
+      required:
+        - externalId
+        - debtorIban
+        - creditorIban
+        - amount
+        - currency
+        - requestedExecutionDate
+      properties:
+        externalId:
+          type: string
+          description: Client's external identifier for correlation
+          example: EX-12345
+        debtorIban:
+          type: string
+          description: IBAN of the debtor account
+          example: ES9121000418450200051332
+          pattern: '^[A-Z]{2}[0-9A-Z]{13,31}$'
+        creditorIban:
+          type: string
+          description: IBAN of the beneficiary account
+          example: DE89370400440532013000
+          pattern: '^[A-Z]{2}[0-9A-Z]{13,31}$'
+        amount:
+          type: number
+          format: double
+          description: Payment amount
+          example: 1250.75
+        currency:
+          type: string
+          description: 3-letter ISO currency code
+          example: EUR
+          pattern: '^[A-Z]{3}$'
+        remittanceInfo:
+          type: string
+          description: Optional remittance information
+          example: Invoice 2026-001
+        requestedExecutionDate:
+          type: string
+          format: date
+          description: Requested execution date (YYYY-MM-DD)
+          example: '2026-04-01'
+    SubmitPaymentOrderResponse:
+      type: object
+      required:
+        - paymentOrderId
+        - status
+      properties:
+        paymentOrderId:
+          type: string
+          description: Internal identifier for the payment order
+          example: PO-98765
+        status:
+          type: string
+          description: Processing status (e.g., ACCEPTED, REJECTED)
+          example: ACCEPTED
+    GetPaymentOrderStatusResponse:
+      type: object
+      required:
+        - paymentOrderId
+        - status
+        - lastUpdate
+      properties:
+        paymentOrderId:
+          type: string
+          example: PO-98765
+        status:
+          type: string
+          description: Current status of the payment order (e.g., PENDING, COMPLETED)
+          example: PENDING
+        lastUpdate:
+          type: string
+          format: date-time
+          description: Timestamp of the last status update in ISO8601
+          example: '2026-03-15T10:23:00Z'
+    ErrorResponse:
+      type: object
+      properties:
+        code:
+          type: string
+          example: BAD_REQUEST
+        message:
+          type: string
+          example: Validation failed for field 'amount'
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+security:
+  - bearerAuth: []
+
+x-bian:
+  serviceDomain: Payment Initiation
+  businessQualifier: PaymentOrder
+  mapping:
+    - wsdlOperation: SubmitPaymentOrder
+      path: /payment-orders
+      method: post
+    - wsdlOperation: GetPaymentOrderStatus
+      path: /payment-orders/{paymentOrderId}/status
+      method: get
